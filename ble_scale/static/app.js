@@ -58,6 +58,8 @@ function render(s) {
     $("readings").replaceChildren(...s.readings.map((r) => row(r, connected)));
   }
   $("hl-state").textContent = connected ? "connected" : "not connected yet";
+  const complete = s.settings.profile && s.settings.profile.birth_date;
+  $("profile-state").textContent = complete ? "" : "needed for body fat";
   if (!filled) {  // once, so typing is never overwritten
     filled = true;
     const hl = $("hl-form").elements, profile = $("profile-form").elements;
@@ -68,7 +70,9 @@ function render(s) {
     if (s.settings.profile) {
       profile.height_cm.value = s.settings.profile.height_cm;
       profile.sex.value = s.settings.profile.sex;
+      profile.birth_date.value = s.settings.profile.birth_date || "";
     }
+    if (!complete) $("details").open = true;
   }
 }
 
@@ -87,7 +91,7 @@ form("hl-form", "/api/healthlog", (f) => {
   f.token.value = "";
   return { url: f.url.value, token, send_body: f.send_body.checked };
 }, "Connected. New weighings are sent automatically.");
-form("profile-form", "/api/profile", (f) => ({ height_cm: f.height_cm.value, sex: f.sex.value }), "Saved.");
+form("profile-form", "/api/profile", (f) => ({ height_cm: f.height_cm.value, birth_date: f.birth_date.value, sex: f.sex.value }), "Saved.");
 
 const events = new EventSource("/api/events");
 events.onmessage = (e) => render(JSON.parse(e.data));

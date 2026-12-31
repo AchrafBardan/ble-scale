@@ -66,30 +66,35 @@ def estimate(
     weight: Optional[float],
     resistance: Optional[float],
     profile: Optional[dict],
+    on: date,
 ) -> Dict[str, float]:
-    """BMI, plus body composition when the resistance looks usable.
+    """BMI, plus body composition when age and a usable resistance are known.
 
-    Fat-free mass and body water: Sun et al. 2003 (doi 10.1093/ajcn/77.2.331).
-    BMR: Katch-McArdle. These are NOT Tuya's cloud formulas, so the numbers
-    will differ from the app.
+    Uses the formulas of Etekcity's foot-to-foot scales, as documented by
+    ronnnnnnnnnnnnn/etekcity_esf551_ble. General equations such as Sun et al.
+    2003 are made for hand-to-foot measurements and gave far too low and jumpy
+    values here. These are NOT Tuya's formulas, so the app will differ a bit.
     """
     if not weight or not profile:
         return {}
-    height = profile["height_cm"]
-    out = {"bmi": round(weight / (height / 100) ** 2, 1)}
+    bmi = weight / (profile["height_cm"] / 100) ** 2
+    out = {"bmi": round(bmi, 1)}
+    if not profile.get("birth_date"):
+        return out
     if not isinstance(resistance, (int, float)) or not 200 <= resistance <= 1200:
         return out
-    index = height**2 / resistance
+    age = age_on(date.fromisoformat(profile["birth_date"]), on)
     if profile["sex"] == "M":
-        ffm = -10.68 + 0.65 * index + 0.26 * weight + 0.02 * resistance
-        water = 1.20 + 0.45 * index + 0.18 * weight
+        fat = 0.103 * age + 1.524 * bmi - 500 / resistance - 22.0
+        bone_share, water_share = 0.05, 0.76
     else:
-        ffm = -9.53 + 0.69 * index + 0.17 * weight + 0.02 * resistance
-        water = 3.75 + 0.45 * index + 0.11 * weight
-    if not 0 < ffm < weight or not 0 < water < weight:
-        return out  # outside the range the formulas are valid for
+        fat = 0.097 * age + 1.545 * bmi - 500 / resistance - 12.7
+        bone_share, water_share = 0.06, 0.73
+    fat = min(max(fat, 5.0), 75.0)
+    ffm = weight * (1 - fat / 100)
+    water = water_share * (ffm - max(1.0, bone_share * ffm))
     out["fat_free_mass_kg"] = round(ffm, 1)
-    out["body_fat_pct"] = round(100 * (1 - ffm / weight), 1)
+    out["body_fat_pct"] = round(fat, 1)
     out["body_water_pct"] = round(100 * water / weight, 1)
     out["bmr_kcal"] = round(370 + 21.6 * ffm)
     return out

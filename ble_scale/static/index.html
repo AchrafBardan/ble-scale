@@ -34,11 +34,12 @@
     </form>
   </details>
 
-  <details>
-    <summary>Your details</summary>
+  <details id="details">
+    <summary>Your details <span id="profile-state"></span></summary>
     <form id="profile-form">
       <p>Used for BMI and the body estimates. They come from published formulas, so they differ from the scale's own app.</p>
       <label>Height in cm <input name="height_cm" type="number" min="100" max="250" step="0.5" required></label>
+      <label>Birth date <input name="birth_date" type="date" required></label>
       <label>Sex <select name="sex" required><option value="">Choose</option><option value="F">Female</option><option value="M">Male</option></select></label>
       <button>Save</button> <output></output>
     </form>

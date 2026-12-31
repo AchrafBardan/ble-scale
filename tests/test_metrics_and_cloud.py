@@ -5,7 +5,8 @@ import pytest
 
 from ble_scale import cli, cloud, metrics
 
-MAN = {"height_cm": 180, "sex": "M"}
+MAN = {"height_cm": 180, "sex": "M", "birth_date": "1980-06-01"}
+DAY = date(2020, 6, 1)
 
 
 def test_names_and_units():
@@ -19,19 +20,30 @@ def test_weight_divisor():
 
 
 def test_estimate():
-    # index 64.8: ffm = -10.68+42.12+18.33+10 = 59.77; water = 1.2+29.16+12.69 = 43.05
-    assert metrics.estimate(70.5, 500, MAN) == {
-        "bmi": 21.8,
-        "fat_free_mass_kg": 59.8,
-        "body_fat_pct": 15.2,
-        "body_water_pct": 61.1,
-        "bmr_kcal": 1661,
+    # age 40, bmi 25: fat = 4.12 + 38.1 - 1 - 22 = 19.22 %; ffm = 81 * 0.8078 = 65.43
+    # water = 0.76 * 0.95 * 65.43 / 81 = 58.3 %
+    assert metrics.estimate(81, 500, MAN, DAY) == {
+        "bmi": 25.0, "fat_free_mass_kg": 65.4, "body_fat_pct": 19.2, "body_water_pct": 58.3, "bmr_kcal": 1783,
     }
+
+
+def test_estimate_woman():
+    # fat = 3.88 + 38.625 - 1 - 12.7 = 28.8 %
+    assert metrics.estimate(81, 500, {**MAN, "sex": "F"}, DAY)["body_fat_pct"] == 28.8
+
+
+def test_estimate_is_steady_when_resistance_varies():
+    fats = [metrics.estimate(81, r, MAN, DAY)["body_fat_pct"] for r in (350, 460)]
+    assert abs(fats[0] - fats[1]) < 0.5
+
+
+def test_no_body_estimates_without_birth_date():
+    assert metrics.estimate(81, 500, {"height_cm": 180, "sex": "M"}, DAY) == {"bmi": 25.0}
 
 
 @pytest.mark.parametrize("resistance", [None, 0, 50, 99999])
 def test_unusable_resistance_gives_only_bmi(resistance):
-    assert metrics.estimate(70.5, resistance, MAN) == {"bmi": 21.8}
+    assert metrics.estimate(70.5, resistance, MAN, DAY) == {"bmi": 21.8}
 
 
 def test_age():

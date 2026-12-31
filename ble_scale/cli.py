@@ -116,9 +116,7 @@ def build_measurement(dps: dict, timestamp, config: dict) -> dict:
     values.update(metrics.name_dps(dps, config.get("dps") or metrics.DEFAULT_DPS, metrics.weight_divisor(config)))
     profile = config.get("profile")
     if profile:
-        values.update(metrics.estimate(values.get("weight_kg"), values.get("BR", values.get("body_r")), profile))
-        born = date.fromisoformat(profile["birth_date"])
-        values["age"] = metrics.age_on(born, when.date())
+        values.update(metrics.estimate(values.get("weight_kg"), values.get("BR", values.get("body_r")), profile, when.date()))
     return values
 
 

@@ -8,6 +8,7 @@ import logging
 import os
 import time
 from base64 import b64decode
+from datetime import date
 from pathlib import Path
 from typing import List
 
@@ -46,7 +47,7 @@ class Service:
         return bool(self.healthlog_url() and self.store.get("healthlog_token"))
 
     def estimates(self, reading: dict) -> dict:
-        return metrics.estimate(reading["weight"], reading["resistance"], self.store.get("profile"))
+        return metrics.estimate(reading["weight"], reading["resistance"], self.store.get("profile"), date.fromtimestamp(reading["time"]))
 
     def snapshot(self) -> dict:
         readings = self.store.readings()
@@ -184,9 +185,10 @@ class Service:
 
 def parse_profile(raw) -> dict:
     height = float(raw["height_cm"])
-    if not 100 <= height <= 250 or raw["sex"] not in ("M", "F"):
+    birth = date.fromisoformat(raw["birth_date"])
+    if not 100 <= height <= 250 or raw["sex"] not in ("M", "F") or not 0 <= metrics.age_on(birth, date.today()) <= 120:
         raise ValueError
-    return {"height_cm": height, "sex": raw["sex"]}
+    return {"height_cm": height, "sex": raw["sex"], "birth_date": birth.isoformat()}
 
 
 def make_app(service: Service, password: str = "") -> web.Application:
@@ -264,7 +266,7 @@ def make_app(service: Service, password: str = "") -> web.Application:
         try:
             value = parse_profile(await request.json())
         except (ValueError, KeyError, TypeError):
-            raise web.HTTPBadRequest(text="Check height (100-250 cm) and sex") from None
+            raise web.HTTPBadRequest(text="Check your height (100-250 cm), birth date and sex") from None
         service.store.set("profile", value)
         service.changed()
         return web.json_response({})

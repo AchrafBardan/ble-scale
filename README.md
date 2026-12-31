@@ -56,8 +56,10 @@ after that.
 ## About the numbers
 
 The scale measures weight and body resistance. BMI is calculated; body fat, water, fat-free mass and
-resting energy are **estimates** from published formulas (Sun et al. 2003, Katch-McArdle). Tuya's own
-formulas are not public, so its app shows different numbers. This is not medical advice.
+resting energy are **estimates** with the formulas of Etekcity's foot-to-foot scales (documented by
+[etekcity_esf551_ble](https://github.com/ronnnnnnnnnnnnn/etekcity_esf551_ble)). They need your height,
+birth date and sex, and mostly follow your BMI. Tuya's own formulas are not public, so its app shows
+somewhat different numbers. This is not medical advice.
 
 ## Troubleshooting
 

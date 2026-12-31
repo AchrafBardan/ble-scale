@@ -164,10 +164,10 @@ def test_password_and_cross_site_guard(tmp_path, monkeypatch):
         auth = aiohttp.BasicAuth("anyone", "s3cret")
         assert (await client.get("/", auth=auth)).status == 200
         assert (await client.get("/static/app.js", auth=auth)).status == 200
-        profile = {"height_cm": 180, "sex": "M"}
+        profile = {"height_cm": 180, "sex": "M", "birth_date": "1980-06-01"}
         assert (await client.post("/api/profile", json=profile, auth=auth)).status == 403
         assert (await client.post("/api/profile", json=profile, auth=auth, headers=HEADERS)).status == 200
-        assert (await client.post("/api/profile", json={"height_cm": 9, "sex": "M"}, auth=auth, headers=HEADERS)).status == 400
+        assert (await client.post("/api/profile", json={**profile, "height_cm": 9}, auth=auth, headers=HEADERS)).status == 400
 
     scenario(tmp_path, monkeypatch, steps, password="s3cret")
 

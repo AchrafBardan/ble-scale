@@ -148,6 +148,6 @@ def test_fd50_scale_with_live_weight(capsys, monkeypatch):
     out, err = capsys.readouterr()
     values = json.loads(out)
     assert printed == 1 and "Live: 70.7 kg" in err
-    assert values["weight_kg"] == 70.5 and values["body_r"] == 500 and values["body_fat_pct"] == 15.2
+    assert values["weight_kg"] == 70.5 and values["body_r"] == 500 and "body_fat_pct" in values
     assert values["bmi"] == 21.8 and "live_weight_kg" not in values
     assert [m.code for m in scale.received if m.response_to] == [p.RECEIVE_TIME_DP_V4] * 2
