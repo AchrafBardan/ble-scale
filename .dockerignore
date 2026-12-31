@@ -1,0 +1,4 @@
+*
+!pyproject.toml
+!ble_scale
+**/__pycache__

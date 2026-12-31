@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scale</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <section class="now" aria-live="polite">
+    <p id="state">Loading</p>
+    <p class="weight"><span id="weight">–</span> <small>kg</small></p>
+    <p id="when"></p>
+    <dl id="body"></dl>
+  </section>
+
+  <p id="problem" role="alert" hidden></p>
+
+  <section>
+    <h2>Weighings</h2>
+    <p id="empty">Step on the scale and your first weighing shows up here.</p>
+    <ul id="readings"></ul>
+  </section>
+
+  <details id="healthlog">
+    <summary>HealthLog <span id="hl-state"></span></summary>
+    <form id="hl-form">
+      <p>In HealthLog, open Settings, then API &amp; Tokens, and create a <b>Measurement ingest token</b>. It can only add readings, not see them.</p>
+      <label>Address <input name="url" type="url" required></label>
+      <label>Token <input name="token" type="password" autocomplete="off"></label>
+      <label class="check"><input name="send_body" type="checkbox"> Also send estimated body fat, fat-free mass and body water</label>
+      <button>Save and test</button> <output></output>
+    </form>
+  </details>
+
+  <details>
+    <summary>Your details</summary>
+    <form id="profile-form">
+      <p>Used for BMI and the body estimates. They come from published formulas, so they differ from the scale's own app.</p>
+      <label>Height in cm <input name="height_cm" type="number" min="100" max="250" step="0.5" required></label>
+      <label>Sex <select name="sex" required><option value="">Choose</option><option value="F">Female</option><option value="M">Male</option></select></label>
+      <button>Save</button> <output></output>
+    </form>
+  </details>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

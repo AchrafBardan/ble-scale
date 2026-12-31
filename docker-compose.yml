@@ -1,0 +1,25 @@
+services:
+  ble-scale:
+    image: ghcr.io/achrafbardan/ble-scale:latest
+    container_name: ble-scale
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - "8099:8099"
+    environment:
+      WEB_PASSWORD: ${WEB_PASSWORD:?set WEB_PASSWORD in .env}
+      HEALTHLOG_URL: ${HEALTHLOG_URL:-}
+    volumes:
+      - ./data:/data
+      # Bluetooth goes through the host's BlueZ over D-Bus.
+      - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    security_opt:
+      - no-new-privileges:true
+      # Docker's default AppArmor profile blocks D-Bus on Ubuntu.
+      - apparmor=unconfined
+    cap_drop: [ALL]
+    read_only: true
+    logging:
+      options: { max-size: 5m, max-file: "2" }
