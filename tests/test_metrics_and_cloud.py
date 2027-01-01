@@ -22,8 +22,11 @@ def test_weight_divisor():
 def test_estimate():
     # age 40, bmi 25: fat = 4.12 + 38.1 - 1 - 22 = 19.22 %; ffm = 81 * 0.8078 = 65.43
     # water = 0.76 * 0.95 * 65.43 / 81 = 58.3 %
+    # bone = 5 % of ffm = 3.27; muscle = 62.16; protein = 100 - 19.22 - 4.04 - 58.3 = 18.4 %
+    # visceral = 21.665 + 0.158 + 0.405 - 14.269 = 7.96
     assert metrics.estimate(81, 500, MAN, DAY) == {
-        "bmi": 25.0, "fat_free_mass_kg": 65.4, "body_fat_pct": 19.2, "body_water_pct": 58.3, "bmr_kcal": 1783,
+        "bmi": 25.0, "fat_free_mass_kg": 65.4, "body_fat_pct": 19.2, "fat_mass_kg": 15.6, "muscle_mass_kg": 62.2,
+        "bone_mass_kg": 3.3, "visceral_fat": 8.0, "protein_pct": 18.4, "body_water_pct": 58.3, "bmr_kcal": 1783,
     }
 
 

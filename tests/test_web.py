@@ -7,7 +7,6 @@ from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
 import ble_scale.web as service_module
-from ble_scale import healthlog
 from ble_scale.store import Store
 from ble_scale.weighing import Weighing
 
@@ -20,6 +19,7 @@ class HealthLog:
 
     def __init__(self):
         self.rows, self.down = [], False
+        self.custom, self.custom_down = {}, False
 
     async def handle(self, request):
         if self.down:
@@ -27,12 +27,23 @@ class HealthLog:
         if request.headers["Authorization"] != "Bearer good":
             return web.json_response({"data": None, "error": "Invalid token"}, status=401)
         body = await request.json()
+        if len(body) > 5:
+            return web.json_response({"data": None, "error": "Too many"}, status=422)
         if not body or any("source" in row for row in body):
             return web.json_response({"data": None, "error": "Invalid"}, status=422)
         if any(row in self.rows for row in body):
             return web.json_response({"data": None, "error": "Duplicate"}, status=409)
         self.rows += body
         return web.json_response({"data": body, "error": None}, status=201)
+
+
+    async def handle_custom(self, request):
+        if self.custom_down:
+            return web.json_response({"data": None, "error": "oops"}, status=503)
+        if request.match_info["id"] != "metric-bmr-1":
+            return web.json_response({"data": None, "error": "Custom metric not found"}, status=404)
+        self.custom[request.headers["Idempotency-Key"]] = (await request.json())["value"]
+        return web.json_response({"data": {}, "error": None}, status=201)
 
 
 def scenario(tmp_path, monkeypatch, steps, password=""):
@@ -45,6 +56,7 @@ def scenario(tmp_path, monkeypatch, steps, password=""):
         fake = HealthLog()
         upstream = web.Application()
         upstream.router.add_post("/api/measurements", fake.handle)
+        upstream.router.add_post("/api/custom-metrics/{id}/entries", fake.handle_custom)
         async with TestServer(upstream) as hl:
             service = service_module.Service({"uuid": "u"}, Store(tmp_path / "data" / "t.db"))
             app = service_module.make_app(service, password)
@@ -132,13 +144,32 @@ def test_late_result_completes_the_live_reading(tmp_path, monkeypatch):
     scenario(tmp_path, monkeypatch, steps)
 
 
-def test_body_estimates_are_opt_in():
-    reading = {"time": T, "weight": 70.5}
-    estimates = {"bmi": 21.8, "body_fat_pct": 15.2, "fat_free_mass_kg": 59.8, "body_water_pct": 61.1}
-    assert [r["type"] for r in healthlog.payload(reading, None)] == ["WEIGHT"]
-    assert [(r["type"], r["value"]) for r in healthlog.payload(reading, estimates)] == [
-        ("WEIGHT", 70.5), ("BODY_FAT", 15.2), ("FAT_FREE_MASS", 59.8), ("TOTAL_BODY_WATER", 43.1),
-    ]
+def test_body_estimates_and_custom_metrics(tmp_path, monkeypatch):
+    monkeypatch.setattr(service_module, "RETRY_SECONDS", 0.05)
+    page = "https://health.example/custom-metrics/metric-bmr-1?x=1"
+
+    async def steps(service, client, fake, url):
+        service.store.set("profile", {"height_cm": 180, "sex": "M", "birth_date": "1980-06-01"})
+        await connect(client, url)
+        weigh(service, 81.0, T, resistance=500)
+        await settle(service, "sent")
+        assert [r["type"] for r in fake.rows] == ["WEIGHT"] and fake.custom == {}  # opt-in
+
+        assert (await connect(client, url, send_body=True, bmr_kcal="not a link")).status == 400
+        fake.custom_down = True  # fails after the measurements are in, so everything is repeated
+        assert (await connect(client, url, send_body=True, bmr_kcal=page, protein_pct="unknown-metric")).status == 200
+        weigh(service, 81.0, T + 100, resistance=500)
+        await asyncio.sleep(0.15)
+        assert service.store.readings()[0]["sync"] == "pending"
+        fake.custom_down = False
+        await settle(service, "sent")
+        assert [r["type"] for r in fake.rows[1:]] == [
+            "WEIGHT", "BODY_FAT", "FAT_FREE_MASS", "TOTAL_BODY_WATER", "FAT_MASS", "MUSCLE_MASS", "BONE_MASS", "VISCERAL_FAT",
+        ]
+        assert len(fake.custom) == 1 and 1700 < next(iter(fake.custom.values())) < 1800
+        assert "custom metric" in service.store.readings()[0]["sync_error"]  # the unknown one is reported
+
+    scenario(tmp_path, monkeypatch, steps)
 
 
 def test_token_stays_private(tmp_path, monkeypatch):

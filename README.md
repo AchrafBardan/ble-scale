@@ -27,7 +27,10 @@ HTTP, so put it behind a TLS proxy if it leaves your own network. `data/` must b
 In HealthLog, go to **Settings > API & Tokens** and create a **Measurement ingest token**. Paste it
 in the web app under **HealthLog**. That token can add readings but cannot read any.
 
-- Weight is sent by default. Estimated body fat, fat-free mass and body water are opt-in.
+- Weight is sent by default. Body estimates are opt-in: fat (% and kg), fat-free, muscle and bone mass,
+  body water and visceral fat.
+- Resting energy (BMR) and protein have no suitable built-in type. To send them, create a custom metric
+  for each in HealthLog and paste the address of its page in the web app.
 - If HealthLog is down, readings wait and are retried every minute.
 - A weighing is held for you to confirm when it differs more than 5 kg from the last one (probably
   someone else), or when the scale stored it without a date.
@@ -55,8 +58,7 @@ after that.
 
 ## About the numbers
 
-The scale measures weight and body resistance. BMI is calculated; body fat, water, fat-free mass and
-resting energy are **estimates** with the formulas of Etekcity's foot-to-foot scales (documented by
+The scale measures weight and body resistance. BMI is calculated; the other body values are **estimates** with the formulas of Etekcity's foot-to-foot scales (documented by
 [etekcity_esf551_ble](https://github.com/ronnnnnnnnnnnnn/etekcity_esf551_ble)). They need your height,
 birth date and sex, and mostly follow your BMI. Tuya's own formulas are not public, so its app shows
 somewhat different numbers. This is not medical advice.

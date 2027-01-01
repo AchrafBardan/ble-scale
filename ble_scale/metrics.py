@@ -36,6 +36,11 @@ LABELS = {
     "bmi": ("BMI", "kg/m²"),
     "fat_free_mass_kg": ("Fat-free mass (est.)", "kg"),
     "body_fat_pct": ("Body fat (est.)", "%"),
+    "fat_mass_kg": ("Fat mass (est.)", "kg"),
+    "muscle_mass_kg": ("Muscle mass (est.)", "kg"),
+    "bone_mass_kg": ("Bone mass (est.)", "kg"),
+    "visceral_fat": ("Visceral fat rating (est.)", ""),
+    "protein_pct": ("Protein (est.)", "%"),
     "body_water_pct": ("Body water (est.)", "%"),
     "bmr_kcal": ("Basal metabolism (est.)", "kcal"),
 }
@@ -86,15 +91,27 @@ def estimate(
     age = age_on(date.fromisoformat(profile["birth_date"]), on)
     if profile["sex"] == "M":
         fat = 0.103 * age + 1.524 * bmi - 500 / resistance - 22.0
-        bone_share, water_share = 0.05, 0.76
+        bone_share, water_share, protein_factor = 0.05, 0.76, 1.0
     else:
         fat = 0.097 * age + 1.545 * bmi - 500 / resistance - 12.7
-        bone_share, water_share = 0.06, 0.73
+        bone_share, water_share, protein_factor = 0.06, 0.73, 1.05
     fat = min(max(fat, 5.0), 75.0)
     ffm = weight * (1 - fat / 100)
-    water = water_share * (ffm - max(1.0, bone_share * ffm))
+    fat_mass = weight - ffm
+    bone = max(1.0, bone_share * ffm)
+    water = water_share * (ffm - bone)
+    protein = max(5.0, 100 - protein_factor * fat - 100 * (bone + water) / weight)
+    if profile["sex"] == "M":
+        visceral = 0.8666 * bmi + 0.0082 * fat + 0.026 * fat_mass - 14.2692
+    else:
+        visceral = 0.8895 * bmi + 0.0943 * fat - 0.0534 * fat_mass - 16.215
     out["fat_free_mass_kg"] = round(ffm, 1)
     out["body_fat_pct"] = round(fat, 1)
+    out["fat_mass_kg"] = round(fat_mass, 1)
+    out["muscle_mass_kg"] = round(ffm - bone, 1)
+    out["bone_mass_kg"] = round(bone, 1)
+    out["visceral_fat"] = round(min(max(visceral, 1.0), 30.0), 1)
+    out["protein_pct"] = round(protein, 1)
     out["body_water_pct"] = round(100 * water / weight, 1)
     out["bmr_kcal"] = round(370 + 21.6 * ffm)
     return out

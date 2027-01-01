@@ -6,6 +6,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import time
 from base64 import b64decode
 from datetime import date
@@ -62,6 +63,7 @@ class Service:
                 "healthlog_url": self.healthlog_url(),
                 "has_token": bool(self.store.get("healthlog_token")),
                 "send_body": self.store.get("send_body", False),
+                "custom_metrics": self.store.get("custom_metrics", {}),
                 "profile": self.store.get("profile"),
             },
             "sync_error": self.store.get("sync_error", ""),
@@ -143,10 +145,16 @@ class Service:
         if not url or not token:
             return
         for reading in self.store.pending():
-            body = self.estimates(reading) if self.store.get("send_body", False) else None
-            outcome, message = await healthlog.post(self.http, url, token, healthlog.payload(reading, body))
+            body = self.estimates(reading) if self.store.get("send_body", False) else {}
+            outcome, message = await healthlog.send(self.http, url, token, healthlog.payload(reading, body))
             if outcome == "ok":
-                self.store.mark(reading["id"], "sent")
+                outcome, message = await healthlog.send_custom(
+                    self.http, url, token, reading, body, self.store.get("custom_metrics", {})
+                )
+                if outcome in ("missing", "refused"):  # the weighing itself is in
+                    outcome, message = "ok", f"A custom metric was not accepted: {message}"
+            if outcome == "ok":
+                self.store.mark(reading["id"], "sent", message)
             elif outcome == "refused":
                 self.store.mark(reading["id"], "failed", message)
             else:  # network or token trouble: keep it pending and try again later
@@ -189,6 +197,14 @@ def parse_profile(raw) -> dict:
     if not 100 <= height <= 250 or raw["sex"] not in ("M", "F") or not 0 <= metrics.age_on(birth, date.today()) <= 120:
         raise ValueError
     return {"height_cm": height, "sex": raw["sex"], "birth_date": birth.isoformat()}
+
+
+def parse_metric_id(text: str) -> str:
+    """Accept a custom metric's page address or its bare id."""
+    match = re.fullmatch(r"(?:https?://\S+/custom-metrics/)?([A-Za-z0-9_-]{8,64})(?:[/?#]\S*)?", text.strip())
+    if not match:
+        raise ValueError
+    return match.group(1)
 
 
 def make_app(service: Service, password: str = "") -> web.Application:
@@ -277,8 +293,13 @@ def make_app(service: Service, password: str = "") -> web.Application:
             raw = await request.json()
             url, token = str(raw["url"]).strip(), str(raw.get("token") or "").strip()
             send_body = bool(raw.get("send_body"))
+            custom = {k: str(raw[k]) for k in healthlog.CUSTOM_METRICS if raw.get(k)}
         except (ValueError, KeyError, TypeError, AttributeError):
             raise web.HTTPBadRequest(text="Invalid request") from None
+        try:
+            custom = {k: parse_metric_id(v) for k, v in custom.items()}
+        except ValueError:
+            raise web.HTTPBadRequest(text="Paste the address of a custom metric's page in HealthLog") from None
         if token and token != token.encode("ascii", "ignore").decode():
             raise web.HTTPBadRequest(text="That is not a valid token")
         if not url.startswith(("http://", "https://")):
@@ -295,6 +316,7 @@ def make_app(service: Service, password: str = "") -> web.Application:
         service.store.set("healthlog_url", url)
         service.store.set("healthlog_token", token)
         service.store.set("send_body", send_body)
+        service.store.set("custom_metrics", custom)
         service.wake_sync.set()
         service.changed()
         return web.json_response({})

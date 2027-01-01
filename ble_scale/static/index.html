@@ -29,7 +29,13 @@
       <p>In HealthLog, open Settings, then API &amp; Tokens, and create a <b>Measurement ingest token</b>. It can only add readings, not see them.</p>
       <label>Address <input name="url" type="url" required></label>
       <label>Token <input name="token" type="password" autocomplete="off"></label>
-      <label class="check"><input name="send_body" type="checkbox"> Also send estimated body fat, fat-free mass and body water</label>
+      <label class="check"><input name="send_body" type="checkbox"> Also send body estimates: fat (% and kg), fat-free, muscle and bone mass, water and visceral fat</label>
+      <fieldset>
+        <legend>Optional: custom metrics</legend>
+        <p>HealthLog has no built-in type for these. Create a custom metric for each there, open it and paste the address of its page. Needs the box above ticked.</p>
+        <label>Resting energy, BMR (unit kcal) <input name="bmr_kcal" autocomplete="off"></label>
+        <label>Protein (unit %) <input name="protein_pct" autocomplete="off"></label>
+      </fieldset>
       <button>Save and test</button> <output></output>
     </form>
   </details>

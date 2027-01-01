@@ -5,7 +5,9 @@ const when = (t) => new Date(t * 1000).toLocaleString([], { dateStyle: "medium",
 
 const STATES = { waiting: "Waiting for you to step on", connecting: "Connecting to the scale", connected: "Connected, stand still" };
 const SYNC = { sent: "In HealthLog", pending: "Sending to HealthLog", held: "Not sent", failed: "Not sent" };
-const ESTIMATES = [["bmi", "BMI", ""], ["body_fat_pct", "Body fat (est.)", "%"], ["body_water_pct", "Body water (est.)", "%"],
+const ESTIMATES = [["bmi", "BMI", ""], ["body_fat_pct", "Body fat (est.)", "%"], ["fat_mass_kg", "Fat mass (est.)", " kg"],
+  ["muscle_mass_kg", "Muscle (est.)", " kg"], ["bone_mass_kg", "Bone (est.)", " kg"], ["visceral_fat", "Visceral fat (est.)", ""],
+  ["protein_pct", "Protein (est.)", "%"], ["body_water_pct", "Body water (est.)", "%"],
   ["fat_free_mass_kg", "Fat-free mass (est.)", " kg"], ["bmr_kcal", "Resting energy (est.)", " kcal"]];
 
 async function call(method, path, body) {
@@ -65,6 +67,7 @@ function render(s) {
     const hl = $("hl-form").elements, profile = $("profile-form").elements;
     hl.url.value = s.settings.healthlog_url;
     hl.send_body.checked = s.settings.send_body;
+    for (const [name, id] of Object.entries(s.settings.custom_metrics)) hl[name].value = id;
     if (connected) hl.token.placeholder = "Saved. Leave empty to keep it";
     else $("healthlog").open = true;
     if (s.settings.profile) {
@@ -89,7 +92,7 @@ function form(id, path, read, done) {
 form("hl-form", "/api/healthlog", (f) => {
   const token = f.token.value;
   f.token.value = "";
-  return { url: f.url.value, token, send_body: f.send_body.checked };
+  return { url: f.url.value, token, send_body: f.send_body.checked, bmr_kcal: f.bmr_kcal.value, protein_pct: f.protein_pct.value };
 }, "Connected. New weighings are sent automatically.");
 form("profile-form", "/api/profile", (f) => ({ height_cm: f.height_cm.value, birth_date: f.birth_date.value, sex: f.sex.value }), "Saved.");
 
